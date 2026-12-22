@@ -18,3 +18,8 @@ apps/mobile/android/
 
 # Данные Open Food Facts (большие файлы выгрузки)
 data/
+
+# Локальные материалы для передачи
+/NutriBalance-*.apk
+/NutriBalance-*.apk.part
+/NutriBalance_для_сдачи.zip

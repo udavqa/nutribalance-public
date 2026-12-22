@@ -2,6 +2,7 @@
 import Constants from "expo-constants";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
+import { timingReport } from "@/lib/timings";
 import { Card, ListItem, Screen, Txt } from "@/components/ui";
 
 export default function AboutScreen() {
@@ -18,6 +19,19 @@ export default function AboutScreen() {
         chevron
         onPress={() => router.push("/privacy")}
       />
+      <Card>
+        <Txt bold>Скорость работы</Txt>
+        <Txt variant="small" secondary>
+          До 10 последних успешных замеров в миллисекундах за этот сеанс. Новые значения справа.
+        </Txt>
+        {timingReport().map(({ key, label, values }) => (
+          <Txt key={key}>{label} — {values.length ? values.join(", ") + " мс" : "нет замеров"}</Txt>
+        ))}
+        <Txt variant="small" secondary>
+          Дневник — от начала восстановления сессии, поиск — от последнего символа, код — от распознавания.
+          Отсчёт заканчивается при разметке экрана или первой строки результата. Замеры хранятся только в памяти.
+        </Txt>
+      </Card>
       <Txt bold>Источники данных</Txt>
       <ListItem
         icon="globe-outline"

@@ -16,7 +16,11 @@ export function apiRouter(deps: Deps): Router {
   const tracking = trackingController(deps);
 
   router.get("/health", (_req, res) => {
-    res.json({ status: "ok" });
+    const revision = process.env.RENDER_GIT_COMMIT;
+    res.json({
+      status: "ok",
+      ...(revision && /^[0-9a-f]{40}$/i.test(revision) ? { revision: revision.slice(0, 12) } : {}),
+    });
   });
 
   // Авторизация — без токена

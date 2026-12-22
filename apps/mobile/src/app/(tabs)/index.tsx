@@ -8,6 +8,7 @@ import { addDays, MEAL_TYPES, type MealType } from "@nutribalance/shared";
 import { CalorieRing } from "@/components/charts";
 import { ActivityCard, MacroBars, MealCard, SyncBadge, WaterCard } from "@/components/diary";
 import { Badge, Card, IconButton, Loading, Row, Screen, Txt, type IconName } from "@/components/ui";
+import { diaryReady } from "@/lib/timings";
 import { dayLabel, kcal } from "@/lib/format";
 import { addWater } from "@/local/actions";
 import { useDay, useToday } from "@/local/hooks";
@@ -29,7 +30,7 @@ export default function DiaryScreen() {
   const glass = day.glassMl;
 
   return (
-    <SafeAreaView edges={["top"]} style={{ flex: 1, backgroundColor: p.background }}>
+    <SafeAreaView onLayout={diaryReady} edges={["top"]} style={{ flex: 1, backgroundColor: p.background }}>
       <Screen
         scroll
         edges={[]}

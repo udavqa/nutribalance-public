@@ -1,13 +1,13 @@
 # Деплой API на Render (Blueprint): Dashboard → New → Blueprint → выбрать этот репозиторий.
 # База данных — внешняя (Neon), ее адрес вводится при создании в DATABASE_URL.
-# Подробно: README, раздел «Облачный сервер для показа».
+# Подробно: docs/Сопровождение.md, раздел «Облачный сервер для показа».
 services:
   - type: web
     name: nutribalance-api
     runtime: node
     plan: free
     region: frankfurt
-    branch: master
+    # Render использует ветку самого Blueprint (main для открытого репозитория).
     buildCommand: npm ci && npm run db:generate -w @nutribalance/api && npm run build -w @nutribalance/api
     # На бесплатном тарифе нет preDeployCommand, поэтому миграции применяются при старте
     startCommand: npm run db:deploy -w @nutribalance/api && npm run start -w @nutribalance/api

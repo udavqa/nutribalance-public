@@ -7,6 +7,7 @@ import { normalizeBarcode, type MealType, type ScannedCodeType } from "@nutribal
 import { useLookupBarcodeMutation, type QueryError } from "@/api/endpoints";
 import type { BarcodeNotFoundDetails } from "@/api/types";
 import { Button, Empty, Screen, Txt } from "@/components/ui";
+import { trackScan } from "@/lib/timings";
 import { hasNutrients } from "@/lib/product";
 import * as repo from "@/local/repo";
 import { useAppSelector } from "@/store";
@@ -53,6 +54,7 @@ export default function ScanScreen() {
   async function onScanned(result: BarcodeScanningResult) {
     if (busy.current) return;
     busy.current = true;
+    const started = performance.now();
 
     const normalized = normalizeBarcode(result.data, scannedType(result.type));
     if (normalized.status === "invalid") {
@@ -71,6 +73,7 @@ export default function ScanScreen() {
     setStatus(`Ищем ${code}…`);
     const cached = await repo.cachedByBarcode(code);
     if (cached && hasNutrients(cached)) {
+      trackScan(cached.id, started, "cache");
       goPortion(cached.id);
       return;
     }
@@ -88,6 +91,7 @@ export default function ScanScreen() {
     }
     if ("data" in res && res.data) {
       await repo.cacheProducts([res.data.product]);
+      trackScan(res.data.product.id, started, res.data.from);
       goPortion(res.data.product.id);
       return;
     }

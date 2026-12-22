@@ -1,12 +1,13 @@
 // Поиск продукта (ФТ.03): недавние и избранное, поиск по названию, сканер, создание продукта.
 import Ionicons from "@expo/vector-icons/Ionicons";
 import { router, useLocalSearchParams } from "expo-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 import { MEAL_LABELS, type MealType } from "@nutribalance/shared";
 import { useSearchProductsQuery } from "@/api/endpoints";
 import type { Product } from "@/api/types";
 import { Button, Empty, ListItem, Row, Segmented, Txt } from "@/components/ui";
+import { recordTime } from "@/lib/timings";
 import { productSubtitle, productTitle } from "@/lib/product";
 import { useLocalQuery } from "@/local/hooks";
 import * as repo from "@/local/repo";
@@ -20,6 +21,7 @@ export default function AddScreen() {
   const [query, setQuery] = useState("");
   const [{ q, page }, setSearch] = useState({ q: "", page: 1 });
   const [tab, setTab] = useState<"recent" | "favorites">("recent");
+  const pending = useRef<{ text: string; start: number } | null>(null);
   const term = query.trim();
   const searching = q.length >= 2;
 
@@ -54,7 +56,13 @@ export default function AddScreen() {
           <Ionicons name="search" size={20} color={p.textSecondary} />
           <TextInput
             value={query}
-            onChangeText={setQuery}
+            onChangeText={(text) => {
+              const next = text.trim();
+              if (next !== term) {
+                pending.current = next.length >= 2 && online ? { text: next, start: performance.now() } : null;
+              }
+              setQuery(text);
+            }}
             placeholder="Название продукта"
             placeholderTextColor={p.textSecondary}
             autoFocus
@@ -91,9 +99,20 @@ export default function AddScreen() {
         keyExtractor={(item) => item.id}
         contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm, paddingBottom: spacing.xxl }}
         keyboardShouldPersistTaps="handled"
-        renderItem={({ item }) => (
-          <ListItem title={productTitle(item)} subtitle={productSubtitle(item)} onPress={() => open(item)} chevron />
-        )}
+        renderItem={({ item, index }) => {
+          const row = <ListItem title={productTitle(item)} subtitle={productSubtitle(item)} onPress={() => open(item)} chevron />;
+          if (index !== 0 || !online || !searching || !remote.currentData || remote.isError || page !== 1) return row;
+          return (
+            <View key={q} onLayout={() => {
+              const attempt = pending.current;
+              if (!attempt || attempt.text !== q) return;
+              pending.current = null;
+              recordTime("search", attempt.start);
+            }}>
+              {row}
+            </View>
+          );
+        }}
         onEndReached={() => {
           if (online && searching && term === q && remote.currentData?.hasMore && !remote.isFetching) {
             setSearch({ q, page: page + 1 });

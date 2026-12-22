@@ -6,6 +6,7 @@ import { MEAL_LABELS, MEAL_TYPES, portionGrams, scaleNutrients, type MealType, t
 import { useAddFavoriteMutation, useRemoveFavoriteMutation } from "@/api/endpoints";
 import type { DiaryEntry, Product } from "@/api/types";
 import { Button, Card, Chip, Field, IconButton, Notice, Row, Screen, Segmented, Txt } from "@/components/ui";
+import { portionReady } from "@/lib/timings";
 import { grams, kcal, parseNumber } from "@/lib/format";
 import { nutritionDraft, reviewNutrition, type NutritionDraft } from "@/lib/portion";
 import { productSubtitle, productTitle } from "@/lib/product";
@@ -142,9 +143,9 @@ function PortionForm({ params, entry, product, isFavorite }: {
     <Screen scroll>
       <Stack.Screen options={{ title: entry ? "Изменить порцию" : "Порция" }} />
       <Row style={{ alignItems: "flex-start" }}>
-        <Txt variant="title" style={{ flex: 1 }}>
-          {title}
-        </Txt>
+        <View style={{ flex: 1 }} onLayout={() => portionReady(product?.id)}>
+          <Txt variant="title">{title}</Txt>
+        </View>
         {product && (
           <IconButton
             icon={isFavorite ? "star" : "star-outline"}

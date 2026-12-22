@@ -12,6 +12,7 @@ import {
 } from "@/api/client";
 import { api } from "@/api/endpoints";
 import type { AuthResponse, ProfileResponse } from "@/api/types";
+import { resetTimings, startRestore } from "@/lib/timings";
 import { cancelReminders } from "@/lib/notifications";
 import { authActions, store, syncActions } from "@/store";
 import { clearLocalData } from "./db";
@@ -69,6 +70,7 @@ export async function profileSaved(profile: ProfileResponse) {
 }
 
 async function resetLocal(deleteFor?: string) {
+  resetTimings();
   await pauseSync();
   await clearLocalData({ deleteFor });
   await cancelReminders().catch(() => undefined);
@@ -113,6 +115,7 @@ export async function deleteAccount() {
 
 /** Запуск: восстановление сессии (в том числе без сети — по сохраненному профилю). */
 export async function bootstrap() {
+  const started = performance.now();
   resumeSync();
   setSessionExpiredHandler(() => {
     // Обновление токена может выполняться внутри самой синхронизации.
@@ -132,6 +135,7 @@ export async function bootstrap() {
     return;
   }
   const cached = await repo.getKv<ProfileResponse>("profile");
+  if (cached?.profile) startRestore(started);
   await refreshSession();
   if (!(await hasStoredSession())) return;
   let profile: ProfileResponse;
