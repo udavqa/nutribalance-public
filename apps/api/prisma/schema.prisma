@@ -1,0 +1,295 @@
+// Модель данных NutriBalance (ТЗ, п. 4.4)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  user
+  admin
+}
+
+enum Sex {
+  male
+  female
+}
+
+enum Goal {
+  lose
+  maintain
+  gain
+}
+
+enum ActivityLevel {
+  minimal
+  light
+  moderate
+  high
+  very_high
+}
+
+enum MealType {
+  breakfast
+  lunch
+  dinner
+  snack
+}
+
+enum PortionUnit {
+  g
+  ml
+  pcs
+}
+
+enum ProductSource {
+  base
+  off
+  user
+}
+
+enum ProductStatus {
+  private
+  pending
+  approved
+  rejected
+}
+
+enum DataQuality {
+  ok
+  suspicious
+}
+
+enum Intensity {
+  light
+  moderate
+  high
+}
+
+model User {
+  id           String   @id @default(uuid()) @db.Uuid
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(user)
+  timezone     String   @default("Europe/Moscow")
+  consentAt    DateTime @map("consent_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  profile       Profile?
+  products      Product[]
+  submissions   ProductSubmission[]
+  diaryEntries  DiaryEntry[]
+  favorites     Favorite[]
+  activities    Activity[]
+  waterEntries  WaterEntry[]
+  weightEntries WeightEntry[]
+  achievements  UserAchievement[]
+  refreshTokens RefreshToken[]
+
+  @@map("users")
+}
+
+/// Анкета и настройки норм. Текущий вес — последняя запись WeightEntry.
+model Profile {
+  userId          String        @id @map("user_id") @db.Uuid
+  sex             Sex
+  birthDate       DateTime      @map("birth_date") @db.Date
+  heightCm        Decimal       @map("height_cm") @db.Decimal(5, 1)
+  targetWeightKg  Decimal       @map("target_weight_kg") @db.Decimal(5, 2)
+  activityLevel   ActivityLevel @map("activity_level")
+  goal            Goal
+  paceKgPerWeek   Decimal       @map("pace_kg_per_week") @db.Decimal(3, 2)
+  kcalOverride    Int?          @map("kcal_override")
+  proteinOverride Decimal?      @map("protein_override") @db.Decimal(6, 1)
+  fatOverride     Decimal?      @map("fat_override") @db.Decimal(6, 1)
+  carbsOverride   Decimal?      @map("carbs_override") @db.Decimal(6, 1)
+  waterTargetMl   Int?          @map("water_target_ml")
+  glassMl         Int           @default(250) @map("glass_ml")
+  countActivity   Boolean       @default(true) @map("count_activity")
+  updatedAt       DateTime      @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("profiles")
+}
+
+model Product {
+  id             String        @id @default(uuid()) @db.Uuid
+  name           String
+  brand          String?
+  barcode        String?
+  /// КБЖУ на 100 г; null — у товара из Open Food Facts нет данных о пищевой ценности
+  kcal           Decimal?      @db.Decimal(65, 30)
+  protein        Decimal?      @db.Decimal(65, 30)
+  fat            Decimal?      @db.Decimal(65, 30)
+  carbs          Decimal?      @db.Decimal(65, 30)
+  pieceWeightG   Decimal?      @map("piece_weight_g") @db.Decimal(65, 30)
+  packageSize    String?       @map("package_size")
+  source         ProductSource
+  status         ProductStatus
+  quality        DataQuality   @default(ok)
+  rejectReason   String?       @map("reject_reason")
+  createdById    String?       @map("created_by_id") @db.Uuid
+  offSyncedAt    DateTime?     @map("off_synced_at")
+  deletedAt      DateTime?     @map("deleted_at")
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  createdBy    User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  submissions  ProductSubmission[]
+  diaryEntries DiaryEntry[]
+  favorites    Favorite[]
+
+  @@index([barcode])
+  @@index([createdById])
+  @@map("products")
+}
+
+/// Ввод продукта пользователем — для автоподтверждения и модерации
+model ProductSubmission {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  barcode   String?
+  name      String
+  kcal      Decimal  @db.Decimal(65, 30)
+  protein   Decimal  @db.Decimal(65, 30)
+  fat       Decimal  @db.Decimal(65, 30)
+  carbs     Decimal  @db.Decimal(65, 30)
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([barcode])
+  @@map("product_submissions")
+}
+
+model DiaryEntry {
+  id        String      @id @db.Uuid
+  userId    String      @map("user_id") @db.Uuid
+  date      DateTime    @db.Date
+  mealType  MealType    @map("meal_type")
+  productId String?     @map("product_id") @db.Uuid
+  /// Снимок названия и КБЖУ порции на момент добавления
+  name      String
+  quantity  Decimal     @db.Decimal(65, 30)
+  unit      PortionUnit
+  grams     Decimal     @db.Decimal(65, 30)
+  kcal      Decimal     @db.Decimal(65, 30)
+  protein   Decimal     @db.Decimal(65, 30)
+  fat       Decimal     @db.Decimal(65, 30)
+  carbs     Decimal     @db.Decimal(65, 30)
+  createdAt DateTime    @default(now()) @map("created_at")
+  /// Время изменения на клиенте — для правила «последняя запись выигрывает»
+  updatedAt DateTime    @map("updated_at")
+  deletedAt DateTime?   @map("deleted_at")
+
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([userId, date])
+  @@map("diary_entries")
+}
+
+model Favorite {
+  userId    String   @map("user_id") @db.Uuid
+  productId String   @map("product_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at")
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@id([userId, productId])
+  @@map("favorites")
+}
+
+model ActivityType {
+  id          String  @id
+  name        String
+  metLight    Decimal @map("met_light") @db.Decimal(4, 1)
+  metModerate Decimal @map("met_moderate") @db.Decimal(4, 1)
+  metHigh     Decimal @map("met_high") @db.Decimal(4, 1)
+  sortOrder   Int     @default(0) @map("sort_order")
+
+  activities Activity[]
+
+  @@map("activity_types")
+}
+
+model Activity {
+  id             String    @id @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  activityTypeId String    @map("activity_type_id")
+  intensity      Intensity
+  durationMin    Int       @map("duration_min")
+  kcal           Decimal   @db.Decimal(65, 30)
+  date           DateTime  @db.Date
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @map("updated_at")
+  deletedAt      DateTime? @map("deleted_at")
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activityType ActivityType @relation(fields: [activityTypeId], references: [id])
+
+  @@index([userId, date])
+  @@map("activities")
+}
+
+model WaterEntry {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  date      DateTime  @db.Date
+  amountMl  Int       @map("amount_ml")
+  loggedAt  DateTime  @map("logged_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("water_entries")
+}
+
+model WeightEntry {
+  id        String    @id @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  date      DateTime  @db.Date
+  weightKg  Decimal   @map("weight_kg") @db.Decimal(5, 2)
+  createdAt DateTime  @default(now()) @map("created_at")
+  deletedAt DateTime? @map("deleted_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, date])
+  @@map("weight_entries")
+}
+
+model UserAchievement {
+  userId     String   @map("user_id") @db.Uuid
+  code       String
+  achievedAt DateTime @default(now()) @map("achieved_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, code])
+  @@map("user_achievements")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash")
+  device    String?
+  expiresAt DateTime  @map("expires_at")
+  revokedAt DateTime? @map("revoked_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("refresh_tokens")
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "types": ["node"]
+  },
+  "include": ["src", "prisma", "scripts", "test", "prisma.config.ts", "vitest.config.ts", "tsup.config.ts"]
+}
